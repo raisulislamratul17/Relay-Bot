@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -9,18 +9,24 @@ from asyncpg import Pool
 
 from config import Config
 
+log = logging.getLogger("relay.db")
+
 
 class Database:
     def __init__(self):
         self.pool: Optional[Pool] = None
 
     async def connect(self):
+        dsn = Config.postgres_dsn
+        safe_dsn = dsn.split("@")[-1] if "@" in dsn else dsn
+        log.info("Connecting to PostgreSQL: %s", safe_dsn)
         self.pool = await asyncpg.create_pool(
-            dsn=Config.postgres_dsn,
+            dsn=dsn,
             min_size=5,
             max_size=20,
             command_timeout=10,
         )
+        log.info("PostgreSQL pool ready")
         await self._create_tables()
 
     async def disconnect(self):
