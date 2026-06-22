@@ -12,7 +12,7 @@ from discord.ext.commands import AutoShardedBot
 
 from bot.database import Database
 from bot.template_engine import TemplateEngine, template_engine
-from config import Config as BotConfig
+from config import Config, Config as BotConfig
 
 log = logging.getLogger("relay")
 
@@ -28,7 +28,7 @@ class RelayBot(AutoShardedBot):
             command_prefix=self._get_prefix,
             intents=intents,
             allowed_mentions=allowed_mentions,
-            owner_ids=set(Config.owner_ids) if Config.owner_ids else {0},
+            owner_ids=set(BotConfig.owner_ids) if BotConfig.owner_ids else {0},
             case_insensitive=True,
             strip_after_prefix=True,
         )
