@@ -2,16 +2,16 @@
 # https://render.com/docs/blueprint-spec
 
 services:
-  # ── Bot Worker (Background Worker — always-on, no HTTP sleep) ──
-  - type: worker
+  # ── Bot Web Service (free tier — stays alive via built-in HTTP + UptimeRobot pinger) ──
+  - type: web
     name: relay-bot
     env: python
     buildCommand: pip install -r requirements.txt
     startCommand: python main.py
+    healthCheckPath: /
     dependsOn:
       - relay-db
       - relay-redis
-      - relay-lavalink
     envVars:
       - key: DISCORD_TOKEN
         sync: false
@@ -24,12 +24,6 @@ services:
           name: relay-redis
           type: redis
           property: connectionString
-      - key: LAVALINK_HOST
-        value: relay-lavalink
-      - key: LAVALINK_PORT
-        value: "2333"
-      - key: LAVALINK_PASSWORD
-        sync: false
       - key: TOPGG_TOKEN
         sync: false
       - key: OWNER_IDS

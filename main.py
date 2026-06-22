@@ -28,11 +28,33 @@ def _log_env():
     logging.info("RENDER: %s", os.getenv("RENDER", "false"))
 
 
+async def _health_server():
+    """Tiny HTTP server so Render free web service doesn't spin down."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("0.0.0.0", int(os.getenv("PORT", "10000"))))
+    s.listen(1)
+    s.settimeout(1)
+    loop = asyncio.get_event_loop()
+    while True:
+        try:
+            client, _ = await loop.sock_accept(s)
+            client.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
+            client.close()
+        except asyncio.TimeoutError:
+            pass
+
+
 async def main():
     _log_env()
     if not Config.token:
         logging.critical("DISCORD_TOKEN not set. Exiting.")
         sys.exit(1)
+
+    if os.getenv("RENDER") == "true" or os.getenv("PORT"):
+        asyncio.create_task(_health_server())
+
     bot = RelayBot()
     try:
         await bot.start(Config.token, reconnect=True)
