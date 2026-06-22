@@ -1,0 +1,59 @@
+# relay — Render Blueprint
+# https://render.com/docs/blueprint-spec
+
+services:
+  # ── Bot Worker (Background Worker — always-on, no HTTP sleep) ──
+  - type: worker
+    name: relay-bot
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: POSTGRES_DSN
+        fromDatabase:
+          name: relay-db
+          property: connectionString
+      - key: REDIS_DSN
+        fromService:
+          name: relay-redis
+          type: redis
+          property: connectionString
+      - key: LAVALINK_HOST
+        value: relay-lavalink
+      - key: LAVALINK_PORT
+        value: "2333"
+      - key: LAVALINK_PASSWORD
+        sync: false
+      - key: TOPGG_TOKEN
+        sync: false
+      - key: OWNER_IDS
+        sync: false
+
+  # ── Lavalink Server (Web Service — Java) ──
+  - type: web
+    name: relay-lavalink
+    env: docker
+    dockerfilePath: ./Dockerfile.lavalink
+    healthCheckPath: /metrics
+    envVars:
+      - key: SERVER_PORT
+        value: "2333"
+      - key: LAVALINK_PASSWORD
+        sync: false
+      - key: LAVALINK_HOST
+        value: "0.0.0.0"
+
+databases:
+  # ── PostgreSQL ──
+  - name: relay-db
+    databaseName: relay
+    plan: free
+    ipAllowList: []
+
+redis:
+  # ── Redis ──
+  - name: relay-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru

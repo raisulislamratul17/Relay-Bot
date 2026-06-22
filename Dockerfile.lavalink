@@ -1,0 +1,14 @@
+# relay — Lavalink server for Render
+FROM eclipse-temurin:17-jre-jammy
+
+WORKDIR /app
+
+# Download Lavalink v4
+ADD https://github.com/lavalink-devs/Lavalink/releases/download/4.0.8/Lavalink.jar /app/Lavalink.jar
+
+# Application config
+COPY application.yml /app/application.yml
+
+EXPOSE 2333
+
+CMD ["java", "-jar", "Lavalink.jar"]
