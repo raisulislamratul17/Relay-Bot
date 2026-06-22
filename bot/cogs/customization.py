@@ -200,21 +200,69 @@ class Customization(commands.Cog, name="Customization"):
         )
         await ctx.reply(embed=success_embed(f"Auto-responder removed for `{trigger}`"))
 
+    @commands.hybrid_group(name="autoreact", invoke_without_command=True)
+    @requires_permission(PermissionBitflags.manage_guild)
+    async def autoreact(self, ctx: commands.Context):
+        rows = await self.bot.db.fetch(
+            "SELECT trigger, emoji FROM autoreact WHERE guild_id = $1", ctx.guild.id
+        )
+        if not rows:
+            await ctx.reply(embed=error_embed("No autoreacts set."), ephemeral=True)
+            return
+        embed = base_embed("Autoreacts")
+        for r in rows[:10]:
+            embed.add_field(name=r["trigger"], value=r["emoji"], inline=False)
+        await ctx.reply(embed=embed)
+
+    @autoreact.hybrid_command(name="add")
+    @requires_permission(PermissionBitflags.manage_guild)
+    async def autoreact_add(self, ctx: commands.Context, trigger: str, emoji: str):
+        await self.bot.db.execute(
+            "INSERT INTO autoreact (guild_id, trigger, emoji) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            ctx.guild.id, trigger.lower(), emoji,
+        )
+        await ctx.reply(embed=success_embed(f"Auto-react added for `{trigger}` -> {emoji}"))
+
+    @autoreact.hybrid_command(name="remove")
+    @requires_permission(PermissionBitflags.manage_guild)
+    async def autoreact_remove(self, ctx: commands.Context, trigger: str):
+        await self.bot.db.execute(
+            "DELETE FROM autoreact WHERE guild_id = $1 AND trigger = $2",
+            ctx.guild.id, trigger.lower(),
+        )
+        await ctx.reply(embed=success_embed(f"Auto-react removed for `{trigger}`"))
+
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
         if not message.guild or message.author.bot:
             return
         config = await self.bot.db.fetchrow("SELECT disabled_modules FROM guild_config WHERE guild_id = $1", message.guild.id)
-        if config and "autoresponder" in (config.get("disabled_modules") or []):
+        if not config:
             return
-        rows = await self.bot.db.fetch(
-            "SELECT trigger, response FROM autoresponder WHERE guild_id = $1",
-            message.guild.id,
-        )
-        for r in rows:
-            if r["trigger"] in message.content.lower():
-                await message.channel.send(self.bot.templates.render(r["response"], user=message.author, guild=message.guild))
-                break
+        disabled = config.get("disabled_modules") or []
+
+        if "autoresponder" not in disabled:
+            ar_rows = await self.bot.db.fetch(
+                "SELECT trigger, response FROM autoresponder WHERE guild_id = $1",
+                message.guild.id,
+            )
+            for r in ar_rows:
+                if r["trigger"] in message.content.lower():
+                    await message.channel.send(self.bot.templates.render(r["response"], user=message.author, guild=message.guild))
+                    break
+
+        if "autoreact" not in disabled:
+            ar_rows = await self.bot.db.fetch(
+                "SELECT trigger, emoji FROM autoreact WHERE guild_id = $1",
+                message.guild.id,
+            )
+            for r in ar_rows:
+                if r["trigger"] in message.content.lower():
+                    try:
+                        await message.add_reaction(r["emoji"])
+                    except:
+                        pass
+                    break
 
 
 async def setup(bot):
